@@ -182,7 +182,7 @@
       var res = await post("api/initialize.php", data());
       location.href = res.authorization_url;
     } catch (err) {
-      showErr(3, settings.live ? err.message : "Payments are not connected in this preview. Once the portal is on the CPSG server, this button opens Paystack's secure checkout.");
+      showErr(3, settings.live ? err.message : offlineMessage());
       btn.disabled = false; btn.textContent = label;
     }
   });
@@ -195,14 +195,17 @@
       var res = await post("api/pledge.php", d);
       location.href = "thank-you.php?pledge=" + encodeURIComponent(res.reference);
     } catch (err) {
-      showErr(3, settings.live ? err.message : "Bank transfer confirmations are not connected in this preview.");
+      showErr(3, settings.live ? err.message : offlineMessage());
       b.disabled = false;
     }
   });
 
   /* Load server settings (bank details, minimum). Falls back to defaults in a static preview. */
-  fetch("api/settings.php").then(function (r) { return r.ok ? r.json() : null; }).then(function (s) {
-    if (!s || !s.ok) return;
+  var isPreview = /claude\.ai|claudeusercontent|^file:/.test(location.href) || location.hostname === "";
+  fetch("api/settings.php", { cache: "no-store" }).then(function (r) {
+    return r.json().catch(function () { return { ok: false, error: "The payment server returned an error (HTTP " + r.status + ")." }; });
+  }).then(function (s) {
+    if (!s || !s.ok) { settings.loadError = (s && s.error) || "The payment server could not be reached."; return; }
     settings.live = true;
     settings.minAmount = s.min_amount || settings.minAmount;
     settings.bank = s.bank || null;
@@ -214,7 +217,12 @@
       $("transfer-box").querySelector("summary").textContent = "Pay by bank transfer";
     }
     render(); if (state.step === 3) buildTransfer();
-  }).catch(function () {});
+  }).catch(function () { settings.loadError = "The payment server could not be reached."; });
+
+  function offlineMessage() {
+    if (isPreview) return "Payments are not connected in this preview. Once the portal is on the CPSG server, this button opens Paystack's secure checkout.";
+    return "We could not start your payment just now. Please try again in a few minutes, or contact info@publicsecgov.org." + (settings.loadError ? " (" + settings.loadError + ")" : "");
+  }
 
   render();
 })();
