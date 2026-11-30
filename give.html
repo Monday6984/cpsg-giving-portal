@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Make your gift | Invest in CPSG</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="assets/cpsg-logo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400;1,500&display=swap">
+<link rel="stylesheet" href="assets/giving.css">
+</head>
+<body class="checkout-page">
+
+<header class="slim-header">
+  <div class="wrap">
+    <div class="left">
+      <a class="brand" href="./"><img src="assets/cpsg-logo.png" alt="Centre for Public Sector Governance" width="352" height="94"></a>
+      <a class="back" href="./">← Back to Invest in CPSG</a>
+    </div>
+    <span class="secure"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>Secure giving</span>
+  </div>
+</header>
+
+<main class="wrap checkout">
+  <form class="panel" id="gift-form" novalidate>
+    <h1>Make your gift</h1>
+    <ol class="steps" aria-label="Progress">
+      <li data-step-label="1" aria-current="step"><span>1</span>Amount</li>
+      <li data-step-label="2"><span>2</span>Your details</li>
+      <li data-step-label="3"><span>3</span>Payment</li>
+    </ol>
+
+    <!-- STEP 1: AMOUNT -->
+    <section class="step-pane" data-step="1" aria-label="Amount">
+      <div class="freq" role="group" aria-label="How often">
+        <button type="button" data-freq="once" aria-pressed="false">Give once</button>
+        <button type="button" data-freq="monthly" aria-pressed="true">Give monthly<span class="badge">Recommended</span></button>
+      </div>
+      <fieldset class="field">
+        <legend>Choose an amount (NGN)</legend>
+        <div class="amounts" id="amounts" role="group" aria-label="Amount"></div>
+      </fieldset>
+      <div class="other" id="other-wrap"><span>₦</span><label class="visually-hidden" for="other-amount">Other amount in naira</label><input id="other-amount" name="other_amount" inputmode="numeric" placeholder="Enter amount" autocomplete="off"></div>
+      <p class="impact-line" id="impact" aria-live="polite"></p>
+      <div class="field">
+        <label for="fund">Direct my gift to</label>
+        <select id="fund" name="fund"></select>
+      </div>
+      <label class="check" data-when="paystack"><input type="checkbox" id="cover-fee" name="cover_fee" checked><span>Add the processing fee so 100% of my gift reaches CPSG's work</span></label>
+      <label class="check"><input type="checkbox" id="in-honour" name="in_honour"><span>I am giving in honour of someone</span></label>
+      <div class="honour" id="honour-fields" hidden>
+        <div class="field"><label for="honour-name">Their name</label><input id="honour-name" name="honour_name" maxlength="120" autocomplete="off"></div>
+        <div class="field"><label for="honour-email">Their email <small>(optional, we'll send them a digital card)</small></label><input id="honour-email" name="honour_email" type="email" maxlength="160" autocomplete="off"></div>
+        <div class="field"><label for="honour-message">Message for the card <small>(optional)</small></label><textarea id="honour-message" name="honour_message" rows="3" maxlength="400"></textarea></div>
+      </div>
+      <p class="alert" id="err-1" role="alert" hidden></p>
+      <div class="actions"><button type="button" class="btn btn--primary" data-next="2">Continue to your details →</button></div>
+    </section>
+
+    <!-- STEP 2: DETAILS -->
+    <section class="step-pane" data-step="2" aria-label="Your details" hidden>
+      <div class="row2">
+        <div class="field"><label for="first-name">First name</label><input id="first-name" name="first_name" autocomplete="given-name" maxlength="80" required></div>
+        <div class="field"><label for="last-name">Last name</label><input id="last-name" name="last_name" autocomplete="family-name" maxlength="80" required></div>
+      </div>
+      <div class="field"><label for="email">Email address <small>(for your receipt)</small></label><input id="email" name="email" type="email" autocomplete="email" maxlength="160" required></div>
+      <div class="row2">
+        <div class="field"><label for="phone">Phone <small>(optional)</small></label><input id="phone" name="phone" type="tel" autocomplete="tel" maxlength="30"></div>
+        <div class="field"><label for="organisation">Organisation <small>(optional)</small></label><input id="organisation" name="organisation" autocomplete="organization" maxlength="160"></div>
+      </div>
+      <label class="check"><input type="checkbox" id="anonymous" name="anonymous"><span>Keep my gift anonymous in any CPSG acknowledgements</span></label>
+      <label class="check"><input type="checkbox" id="updates" name="updates" checked><span>Send me short impact updates from CPSG (about once a quarter)</span></label>
+      <p class="alert" id="err-2" role="alert" hidden></p>
+      <div class="actions"><button type="button" class="text-btn" data-back="1">← Back</button><button type="button" class="btn btn--primary" data-next="3">Continue to payment →</button></div>
+    </section>
+
+    <!-- STEP 3: PAYMENT -->
+    <section class="step-pane" data-step="3" aria-label="Payment" hidden>
+      <dl class="review" id="review"></dl>
+      <p class="paynote" data-when="paystack"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>You will pay on Paystack's secure checkout by card, bank transfer or USSD. CPSG never sees or stores your card details.</span></p>
+      <p class="alert" id="err-3" role="alert" hidden></p>
+      <div class="actions" data-when="paystack"><button type="button" class="text-btn" data-back="2">← Back</button><button type="submit" class="btn btn--primary" id="pay-btn">Pay securely</button></div>
+
+      <details class="transfer" id="transfer-box" hidden>
+        <summary>Prefer a direct bank transfer?</summary>
+        <dl class="bank" id="bank"></dl>
+        <p class="note" id="transfer-note" style="margin-bottom:14px">Use the reference exactly so we can match your gift.</p>
+        <button type="button" class="btn btn--outline btn--block" id="sent-btn" style="margin-bottom:16px">I have sent the transfer</button>
+      </details>
+      <div class="actions" data-when="transfer"><button type="button" class="text-btn" data-back="2">← Back</button></div>
+    </section>
+  </form>
+
+  <aside class="summary" aria-live="polite">
+    <span class="eyebrow">Your gift</span>
+    <div class="total" id="sum-total">₦0</div>
+    <p class="sub" id="sum-sub"></p>
+    <p class="sub" id="sum-year"></p>
+    <hr>
+    <p class="impact" id="sum-impact"></p>
+    <p class="circle" id="sum-circle"></p>
+    <hr>
+    <ul>
+      <li id="sum-cancel" data-when="paystack">Cancel or change anytime</li>
+      <li data-when="paystack">Instant emailed receipt</li>
+      <li data-when="paystack">Secured by Paystack</li>
+      <li data-when="transfer">Direct transfer to CPSG's bank account</li>
+      <li data-when="transfer">Acknowledged by email once it arrives</li>
+      <li data-when="transfer">No processing fee</li>
+    </ul>
+  </aside>
+</main>
+
+<script src="assets/giving.js"></script>
+<script src="assets/checkout.js"></script>
+</body>
+</html>

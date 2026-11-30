@@ -1,0 +1,4 @@
+# Secrets and live data stay on the server only
+private/config.php
+private/data/*.sqlite*
+.DS_Store

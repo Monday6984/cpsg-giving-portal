@@ -1,0 +1,40 @@
+# Deploys the CPSG giving portal to cPanel whenever main changes.
+# Uploads only changed files over FTPS. Never touches private/config.php or the gift database.
+name: Deploy to give.publicsecgov.org
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch: {}      # lets you re-run a deploy from the Actions tab
+
+concurrency:
+  group: deploy-cpanel
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Get the code
+        uses: actions/checkout@v4
+
+      - name: Check PHP files for errors
+        run: |
+          find . -name "*.php" -not -path "./.git/*" -print0 | xargs -0 -n1 php -l
+
+      - name: Upload changed files to cPanel
+        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
+        with:
+          server: ${{ secrets.FTP_SERVER }}
+          username: ${{ secrets.FTP_USERNAME }}
+          password: ${{ secrets.FTP_PASSWORD }}
+          protocol: ftps
+          port: 21
+          server-dir: ./
+          exclude: |
+            **/.git*
+            **/.git*/**
+            .github/**
+            "*.md"
+            private/config.php
+            private/data/**
