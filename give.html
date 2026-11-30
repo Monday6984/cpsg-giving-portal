@@ -38,12 +38,15 @@
         <button type="button" data-freq="once" aria-pressed="false">Give once</button>
         <button type="button" data-freq="monthly" aria-pressed="true">Give monthly<span class="badge">Recommended</span></button>
       </div>
-      <fieldset class="field">
-        <legend>Choose an amount (NGN)</legend>
-        <div class="amounts" id="amounts" role="group" aria-label="Amount"></div>
-      </fieldset>
-      <div class="other" id="other-wrap"><span>₦</span><label class="visually-hidden" for="other-amount">Other amount in naira</label><input id="other-amount" name="other_amount" inputmode="numeric" placeholder="Enter amount" autocomplete="off"></div>
-      <p class="impact-line" id="impact" aria-live="polite"></p>
+      <div class="field">
+        <label for="amount">Your gift</label>
+        <div class="money-input">
+          <label class="visually-hidden" for="currency">Currency</label>
+          <select id="currency" name="currency"></select>
+          <input id="amount" name="amount" inputmode="numeric" placeholder="Enter amount" autocomplete="off" aria-describedby="amount-hint">
+        </div>
+        <small class="amount-hint" id="amount-hint" aria-live="polite">Type any amount. Giving from abroad? Choose your currency and we will show the matching payment details.</small>
+      </div>
       <div class="field">
         <label for="fund">Direct my gift to</label>
         <select id="fund" name="fund"></select>
@@ -87,6 +90,7 @@
         <summary>Prefer a direct bank transfer?</summary>
         <dl class="bank" id="bank"></dl>
         <p class="note" id="transfer-note" style="margin-bottom:14px">Use the reference exactly so we can match your gift.</p>
+        <div class="intl" id="intl-note" hidden></div>
         <button type="button" class="btn btn--outline btn--block" id="sent-btn" style="margin-bottom:16px">I have sent the transfer</button>
       </details>
       <div class="actions" data-when="transfer"><button type="button" class="text-btn" data-back="2">← Back</button></div>
@@ -98,6 +102,7 @@
     <div class="total" id="sum-total">₦0</div>
     <p class="sub" id="sum-sub"></p>
     <p class="sub" id="sum-year"></p>
+    <p class="equiv" id="sum-equiv"></p>
     <hr>
     <p class="impact" id="sum-impact"></p>
     <p class="circle" id="sum-circle"></p>

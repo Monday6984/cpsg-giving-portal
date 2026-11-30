@@ -108,6 +108,18 @@ that CPSG receives the full amount: ₦25,000 becomes ₦25,483. The same formul
 is in `assets/giving.js` (`grossUp`) and `private/lib.php` (`gross_up`); keep them
 in step if Paystack changes its pricing.
 
+## Currencies and minimums
+
+Donors can give in NGN (default), USD, GBP, EUR and CAD. Card payments (Paystack)
+are naira only; other currencies always go by bank transfer.
+
+- Minimum gift: `min_gift_ngn` in config.php (default ₦10,000). Other currencies use
+  the naira equivalent, rounded up (about $8, £6, €7, C$11 at 30 Nov 2026 rates).
+- Exchange rates: `fx_rates` in config.php (naira per unit). Update them now and then.
+- Foreign-currency accounts: add them under `bank_accounts` in config.php. Until a
+  currency has an account, its donors are told the giving desk will email instructions,
+  and the desk's notification email says ACTION NEEDED.
+
 ## Changing amounts or funds
 
 - Preset amounts, impact lines and fund names: `assets/giving.js`.

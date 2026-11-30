@@ -25,7 +25,9 @@ if ($ref !== '' && preg_match('/^[A-Za-z0-9._=-]{6,100}$/', $ref)) {
 $funds = cfg('funds');
 $monthly = $gift && $gift['frequency'] === 'monthly';
 $first = $gift ? $gift['first_name'] : '';
-$amount = $gift ? naira($gift['amount_total']) : '';
+$code = $gift['currency'] ?? 'NGN';
+$amount = $gift ? money($gift['amount_total'], $code) : '';
+$needs_details = $gift && $state === 'pledged' && !account_for($code);
 $date = $gift ? date('j F Y', strtotime($gift['paid_at'] ?: $gift['created_at'])) : '';
 $method = '';
 if ($gift) {
@@ -64,7 +66,11 @@ $share_text = 'I just invested in better-governed public institutions with the C
   <div class="wrap">
     <h1>Thank you, <?= h($first) ?>.</h1>
     <?php if ($state === 'pledged'): ?>
+      <?php if ($needs_details): ?>
+      <p>We have noted your gift of <?= h($amount) ?>. Our giving desk will email you the transfer instructions shortly, usually within one working day.</p>
+      <?php else: ?>
       <p>We have noted your bank transfer of <?= h($amount) ?>. The giving desk will confirm by email once it arrives.</p>
+      <?php endif; ?>
     <?php elseif ($monthly): ?>
       <p>You have joined the Stewards' Circle. Your first gift of <?= h($amount) ?> is confirmed.</p>
     <?php else: ?>
@@ -96,6 +102,7 @@ $share_text = 'I just invested in better-governed public institutions with the C
     <h2>What happens next</h2>
     <ol class="timeline">
       <?php if ($state === 'pledged'): ?>
+        <?php if ($needs_details): ?><li><div><b>Transfer instructions by email</b><span>Usually within one working day</span></div></li><?php endif; ?>
         <li><div><b>We match your transfer</b><span>Usually within two working days</span></div></li>
         <li><div><b>Confirmation email</b><span>Sent once your gift arrives</span></div></li>
       <?php else: ?>

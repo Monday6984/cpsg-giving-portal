@@ -4,63 +4,68 @@
   var form = document.getElementById("gift-form");
   var $ = function (id) { return document.getElementById(id); };
   var params = new URLSearchParams(location.search);
+  var EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
   var state = {
     step: 1,
     freq: params.get("freq") === "once" ? "once" : (params.get("freq") === "monthly" ? "monthly" : G.defaultFrequency),
-    amount: parseInt(params.get("amount"), 10) || G.defaultAmount,
-    isOther: false,
+    currency: G.currencies[params.get("currency")] ? params.get("currency") : G.defaultCurrency,
+    amount: parseInt(params.get("amount"), 10) || 0,
     reference: null
   };
-  if (G.checkoutAmounts.indexOf(state.amount) === -1) state.isOther = true;
 
-  var settings = { bank: null, minAmount: G.minAmount, live: false, paystack: true };
+  // Paystack is on unless the server says otherwise. Accounts come from the server.
+  var settings = { live: false, paystack: true, accounts: {} };
 
-  /* Build amount buttons and fund options */
-  var amountsEl = $("amounts");
-  G.checkoutAmounts.concat(["other"]).forEach(function (a) {
-    var b = document.createElement("button");
-    b.type = "button"; b.dataset.amount = a;
-    b.textContent = a === "other" ? "Other" : window.naira(a);
-    amountsEl.appendChild(b);
-  });
-  var fundSel = $("fund");
+  /* Fields */
+  var curSel = $("currency"), amtInput = $("amount"), hint = $("amount-hint"), fundSel = $("fund");
+  var hintDefault = hint.textContent;
+  window.fillCurrencies(curSel, window.innerWidth > 600);
+  curSel.value = state.currency;
+  if (state.amount) amtInput.value = state.amount.toLocaleString("en-NG");
   Object.keys(G.funds).forEach(function (k) {
     var o = document.createElement("option"); o.value = k; o.textContent = G.funds[k]; fundSel.appendChild(o);
   });
   if (params.get("fund") && G.funds[params.get("fund")]) fundSel.value = params.get("fund");
-  if (params.get("honour") === "1") { $("in-honour").checked = true; }
-  if (state.isOther) $("other-amount").value = state.amount;
+  if (params.get("honour") === "1") $("in-honour").checked = true;
 
-  function total() { return $("cover-fee").checked ? window.grossUp(state.amount) : state.amount; }
+  /* Card payment (Paystack) is naira only; everything else is a direct transfer. */
+  function byCard() { return settings.paystack && state.currency === "NGN"; }
+  function feeOn() { return byCard() && $("cover-fee").checked; }
+  function total() { return feeOn() ? window.grossUp(state.amount) : state.amount; }
+  function m(n) { return window.money(n, state.currency); }
+  function account() { return settings.accounts[state.currency] || null; }
 
   function render() {
+    document.body.classList.toggle("transfer-mode", !byCard());
     document.querySelectorAll("[data-freq]").forEach(function (b) { b.setAttribute("aria-pressed", b.dataset.freq === state.freq); });
-    amountsEl.querySelectorAll("button").forEach(function (b) {
-      b.setAttribute("aria-pressed", state.isOther ? b.dataset.amount === "other" : b.dataset.amount === String(state.amount));
-    });
-    $("other-wrap").classList.toggle("is-shown", state.isOther);
     $("honour-fields").hidden = !$("in-honour").checked;
 
     var amt = state.amount, monthly = state.freq === "monthly", t = total();
-    var ok = amt >= settings.minAmount;
-    $("impact").textContent = ok ? window.naira(amt) + (monthly ? " a month " : " ") + window.impactFor(amt, state.freq) : "The minimum gift is " + window.naira(settings.minAmount) + ".";
-    $("sum-total").textContent = window.naira(ok ? t : 0);
-    var feeTxt = $("cover-fee").checked && ok ? ", including the processing fee" : "";
-    $("sum-sub").textContent = (monthly ? "every month" : "one-off gift") + feeTxt;
-    $("sum-year").textContent = monthly && ok ? "That is " + window.naira(t * 12) + " over a year." : "";
-    $("sum-impact").textContent = ok ? "Your gift " + window.impactFor(amt, state.freq) : "";
+    var min = window.minFor(state.currency), ok = amt >= min;
+    if (amt && !ok) {
+      hint.textContent = "The minimum gift is " + m(min) + (state.currency !== "NGN" ? " (about " + window.naira(G.minNaira) + ")" : "") + ".";
+      hint.classList.add("is-warn");
+    } else { hint.textContent = hintDefault; hint.classList.remove("is-warn"); }
+
+    $("sum-total").textContent = m(ok ? t : 0);
+    var how = byCard() ? (monthly ? "every month" : "one-off gift") : (monthly ? "every month, by standing order" : "one-off gift by bank transfer");
+    $("sum-sub").textContent = how + (feeOn() && ok ? ", including the processing fee" : "");
+    $("sum-year").textContent = monthly && ok ? "That is " + m(t * 12) + " over a year." : "";
+    $("sum-equiv").textContent = state.currency !== "NGN" && ok ? "About " + window.naira(amt * window.cur(state.currency).rate) + " at today's rate." : "";
+    $("sum-impact").textContent = G.thanksLine;
     $("sum-circle").textContent = monthly ? "You will join the Stewards' Circle." : "";
     $("sum-cancel").hidden = !monthly;
-    $("pay-btn").textContent = "Pay " + window.naira(t) + (monthly ? " monthly" : "") + " securely";
-    if (!settings.paystack) $("sum-sub").textContent = monthly ? "every month, by standing order" : "one-off gift by bank transfer";
+    $("pay-btn").textContent = "Pay " + m(t) + (monthly ? " monthly" : "") + " securely";
+    if (state.step === 3) buildReview();
   }
 
   function data() {
     return {
       frequency: state.freq,
+      currency: state.currency,
       amount: state.amount,
-      cover_fee: $("cover-fee").checked,
+      cover_fee: feeOn(),
       fund: fundSel.value,
       in_honour: $("in-honour").checked,
       honour_name: $("honour-name").value.trim(),
@@ -82,15 +87,17 @@
   function validate(step) {
     var d = data();
     if (step === 1) {
-      if (!(d.amount >= settings.minAmount)) { showErr(1, "Choose an amount of at least " + window.naira(settings.minAmount) + "."); return false; }
-      if (d.amount > 50000000) { showErr(1, "For gifts above " + window.naira(50000000) + ", please contact the giving desk."); return false; }
+      var min = window.minFor(d.currency), max = window.maxFor(d.currency);
+      if (!(d.amount >= min)) { mark(amtInput, true); showErr(1, d.amount ? "The minimum gift is " + m(min) + "." : "Enter the amount you would like to give."); amtInput.focus(); return false; }
+      if (d.amount > max) { mark(amtInput, true); showErr(1, "For gifts above " + m(max) + ", please contact the giving desk at info@publicsecgov.org."); return false; }
+      mark(amtInput, false);
       if (d.in_honour && !d.honour_name) { mark($("honour-name"), true); showErr(1, "Add the name of the person you are honouring."); return false; }
-      if (d.honour_email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.honour_email)) { mark($("honour-email"), true); showErr(1, "Check their email address."); return false; }
+      if (d.honour_email && !EMAIL.test(d.honour_email)) { mark($("honour-email"), true); showErr(1, "Check their email address."); return false; }
     }
     if (step === 2) {
       var bad = [];
       [["first-name", d.first_name], ["last-name", d.last_name]].forEach(function (f) { var b = !f[1]; mark($(f[0]), b); if (b) bad.push(f[0]); });
-      var em = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.email); mark($("email"), !em);
+      var em = EMAIL.test(d.email); mark($("email"), !em);
       if (bad.length || !em) { showErr(2, !em && !bad.length ? "Enter a valid email address for your receipt." : "Fill in your name and a valid email address."); return false; }
     }
     showErr(step, ""); return true;
@@ -114,8 +121,8 @@
   }
   function buildReview() {
     var d = data(), dl = $("review"); dl.innerHTML = "";
-    row(dl, "Gift", window.naira(total()) + (d.frequency === "monthly" ? " every month" : " once"));
-    if (d.cover_fee) row(dl, "Includes fee", window.naira(total() - d.amount));
+    row(dl, "Gift", m(total()) + (d.frequency === "monthly" ? " every month" : " once"));
+    if (d.cover_fee) row(dl, "Includes fee", m(total() - d.amount));
     row(dl, "Directed to", G.funds[d.fund]);
     row(dl, "Name", d.first_name + " " + d.last_name);
     row(dl, "Email", d.email);
@@ -125,24 +132,48 @@
 
   function makeRef() {
     var n = new Date(), p = function (x) { return String(x).padStart(2, "0"); };
-    var rnd = Math.floor(Math.random() * 9000 + 1000);
-    return "CPSG-" + String(n.getFullYear()).slice(2) + p(n.getMonth() + 1) + p(n.getDate()) + "-" + rnd;
+    return "CPSG-" + String(n.getFullYear()).slice(2) + p(n.getMonth() + 1) + p(n.getDate()) + "-" + Math.floor(Math.random() * 9000 + 1000);
   }
+
   function buildTransfer() {
-    var box = $("transfer-box");
-    if (!settings.bank) { box.hidden = true; return; }
-    box.hidden = false;
+    var box = $("transfer-box"), acct = account(), dl = $("bank"), intl = $("intl-note"), sent = $("sent-btn");
+    if (!settings.live) { box.hidden = true; return; }
     if (!state.reference) state.reference = makeRef();
-    var dl = $("bank"); dl.innerHTML = "";
-    [["Bank", settings.bank.bank_name], ["Account name", settings.bank.account_name], ["Account number", settings.bank.account_number], ["Reference", state.reference], ["Amount", window.naira(state.amount)]].forEach(function (r) {
-      var div = document.createElement("div"), dt = document.createElement("dt"), dd = document.createElement("dd"), b = document.createElement("button");
-      dt.textContent = r[0]; dd.textContent = r[1]; b.type = "button"; b.className = "copy"; b.textContent = "Copy";
-      b.addEventListener("click", function () { copy(r[1].replace(/^₦/, "").replace(/,/g, r[0] === "Amount" ? "" : ","), b); });
-      div.appendChild(dt); div.appendChild(dd); div.appendChild(b); dl.appendChild(div);
-    });
-    $("transfer-note").textContent = "Transfer " + window.naira(state.amount) + " (no processing fee applies) and use the reference exactly so we can match your gift." +
-      (state.freq === "monthly" ? " For monthly gifts, set up a standing order with your bank using the same reference." : "");
+    box.hidden = byCard() && !acct;
+    box.open = !byCard();
+    box.querySelector("summary").textContent = byCard() ? "Prefer a direct bank transfer?" : "Pay by bank transfer";
+    dl.innerHTML = "";
+    intl.hidden = true;
+
+    if (acct) {
+      var rows = [["Bank", acct.bank_name], ["Account name", acct.account_name], ["Account number", acct.account_number]];
+      if (acct.swift) rows.push(["SWIFT / BIC", acct.swift]);
+      if (acct.iban) rows.push(["IBAN", acct.iban]);
+      if (acct.sort_code) rows.push(["Sort code", acct.sort_code]);
+      rows.push(["Reference", state.reference], ["Amount", m(state.amount)]);
+      rows.forEach(function (r) {
+        var div = document.createElement("div"), dt = document.createElement("dt"), dd = document.createElement("dd"), b = document.createElement("button");
+        dt.textContent = r[0]; dd.textContent = r[1]; b.type = "button"; b.className = "copy"; b.textContent = "Copy";
+        b.addEventListener("click", function () { copy(r[0] === "Amount" ? String(state.amount) : r[1], b); });
+        div.appendChild(dt); div.appendChild(dd); div.appendChild(b); dl.appendChild(div);
+      });
+      $("transfer-note").textContent = "Transfer " + m(state.amount) + " (no processing fee applies) and use the reference exactly so we can match your gift." +
+        (state.freq === "monthly" ? " For monthly gifts, set up a standing order with your bank using the same reference." : "");
+      $("transfer-note").hidden = false;
+      sent.textContent = "I have sent the transfer";
+    } else {
+      // No account for this currency yet: record the pledge and let the giving desk send instructions.
+      $("transfer-note").hidden = true;
+      intl.hidden = false;
+      intl.innerHTML = "";
+      var b1 = document.createElement("b"); b1.textContent = "Giving " + m(state.amount) + " from abroad";
+      var p1 = document.createElement("span"); p1.textContent = "Our " + state.currency + " account details are being finalised. Click the button below and our giving desk will email you the transfer instructions for your gift, usually within one working day.";
+      var p2 = document.createElement("span"); p2.textContent = "Your reference: " + state.reference;
+      intl.appendChild(b1); intl.appendChild(p1); intl.appendChild(p2);
+      sent.textContent = "Email me the transfer details";
+    }
   }
+
   function copy(text, btn) {
     var done = function () { btn.textContent = "Copied"; setTimeout(function () { btn.textContent = "Copy"; }, 1500); };
     if (navigator.clipboard) navigator.clipboard.writeText(text).then(done, function () {}); else done();
@@ -157,16 +188,13 @@
 
   /* Events */
   document.querySelectorAll("[data-freq]").forEach(function (b) { b.addEventListener("click", function () { state.freq = b.dataset.freq; render(); }); });
-  amountsEl.addEventListener("click", function (e) {
-    var b = e.target.closest("button"); if (!b) return;
-    if (b.dataset.amount === "other") { state.isOther = true; state.amount = parseInt($("other-amount").value.replace(/\D/g, ""), 10) || 0; render(); $("other-amount").focus(); }
-    else { state.isOther = false; state.amount = parseInt(b.dataset.amount, 10); render(); }
-  });
-  $("other-amount").addEventListener("input", function (e) {
-    var v = e.target.value.replace(/\D/g, ""); e.target.value = v; state.amount = parseInt(v, 10) || 0; render();
-  });
+  curSel.addEventListener("change", function () { state.currency = curSel.value; state.reference = null; render(); });
+  window.bindAmount(amtInput, function (v) { state.amount = v; mark(amtInput, false); render(); });
   ["cover-fee", "in-honour"].forEach(function (id) { $(id).addEventListener("change", render); });
-  form.addEventListener("input", function (e) { if (e.target.getAttribute("aria-invalid") === "true") mark(e.target, false); });
+  form.addEventListener("input", function (e) { if (e.target.getAttribute("aria-invalid") === "true" && e.target !== amtInput) mark(e.target, false); });
+  form.addEventListener("keydown", function (e) {
+    if (e.key === "Enter" && e.target.tagName === "INPUT") { e.preventDefault(); var nx = form.querySelector('.step-pane:not([hidden]) [data-next]'); if (nx) nx.click(); }
+  });
   document.querySelectorAll("[data-next]").forEach(function (b) {
     b.addEventListener("click", function () { var n = parseInt(b.dataset.next, 10); if (validate(n - 1)) go(n); });
   });
@@ -176,6 +204,7 @@
     e.preventDefault();
     if (!validate(1)) return go(1);
     if (!validate(2)) return go(2);
+    if (!byCard()) return;
     var btn = $("pay-btn"), label = btn.textContent;
     btn.disabled = true; btn.textContent = "Opening secure checkout…"; showErr(3, "");
     try {
@@ -188,6 +217,7 @@
   });
 
   $("sent-btn").addEventListener("click", async function () {
+    if (!validate(1)) return go(1);
     if (!validate(2)) return go(2);
     var b = this; b.disabled = true;
     try {
@@ -200,23 +230,18 @@
     }
   });
 
-  /* Load server settings (bank details, minimum). Falls back to defaults in a static preview. */
+  /* Server settings: payment mode, rates, minimums, bank accounts. */
   var isPreview = /claude\.ai|claudeusercontent|^file:/.test(location.href) || location.hostname === "";
   fetch("api/settings.php", { cache: "no-store" }).then(function (r) {
     return r.json().catch(function () { return { ok: false, error: "The payment server returned an error (HTTP " + r.status + ")." }; });
   }).then(function (s) {
     if (!s || !s.ok) { settings.loadError = (s && s.error) || "The payment server could not be reached."; return; }
     settings.live = true;
-    settings.minAmount = s.min_amount || settings.minAmount;
-    settings.bank = s.bank || null;
     settings.paystack = s.paystack !== false;
-    if (!settings.paystack) {
-      document.body.classList.add("transfer-mode");
-      $("cover-fee").checked = false;          // no processing fee on a direct transfer
-      $("transfer-box").open = true;
-      $("transfer-box").querySelector("summary").textContent = "Pay by bank transfer";
-    }
-    render(); if (state.step === 3) buildTransfer();
+    settings.accounts = s.accounts || (s.bank ? { NGN: s.bank } : {});
+    window.applyServerCurrencies(s);
+    if (!settings.paystack) $("cover-fee").checked = false;
+    render();
   }).catch(function () { settings.loadError = "The payment server could not be reached."; });
 
   function offlineMessage() {

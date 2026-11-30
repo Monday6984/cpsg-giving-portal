@@ -21,9 +21,25 @@ return [
     //   php -r "echo bin2hex(random_bytes(32));"
     'app_secret' => 'change-me-to-a-long-random-string',
 
-    // Smallest gift accepted, in naira. Keep in step with assets/giving.js.
-    'min_amount' => 1000,
-    'max_amount' => 50000000,
+    // Smallest gift, in naira. Other currencies use the naira equivalent, rounded up.
+    'min_gift_ngn' => 10000,
+    'max_amount'   => 50000000,
+
+    // Naira per 1 unit of each foreign currency, used for minimums and the "about N..." line.
+    // Update now and then (CBN official rate). Leave out to use the built-in defaults.
+    'fx_rates' => [
+        'USD' => 1367,
+        'GBP' => 1793,
+        'EUR' => 1497,
+        'CAD' => 980,
+    ],
+
+    // Accounts for foreign-currency transfers. Fill one in to show its details at checkout;
+    // until then, donors giving in that currency are told the giving desk will email instructions.
+    'bank_accounts' => [
+        // 'USD' => ['bank_name' => '', 'account_name' => '', 'account_number' => '', 'swift' => ''],
+        // 'GBP' => ['bank_name' => '', 'account_name' => '', 'account_number' => '', 'swift' => '', 'iban' => '', 'sort_code' => ''],
+    ],
 
     // Gift designations (keys must match assets/giving.js).
     'funds' => [

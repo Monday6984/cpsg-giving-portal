@@ -29,7 +29,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && hash_equals($_SESSION['csrf'], $_PO
         $g = gift_get($ref);
         if (cfg('send_donor_thanks')) {
             send_mail($g['email'], 'Your gift to CPSG has arrived',
-                "Dear {$g['first_name']},\n\nYour bank transfer of " . naira($g['amount_total']) . " (reference {$g['reference']}) has arrived. Thank you for investing in the Centre for Public Sector Governance.\n\nCentre for Public Sector Governance\n" . cfg('site_url'));
+                "Dear {$g['first_name']},\n\nYour bank transfer of " . money($g['amount_total'], $g['currency'] ?? 'NGN') . " (reference {$g['reference']}) has arrived. Thank you for investing in the Centre for Public Sector Governance.\n\nCentre for Public Sector Governance\n" . cfg('site_url'));
         }
     }
     header('Location: ' . strtok($_SERVER['REQUEST_URI'], '?') . '?' . http_build_query(array_intersect_key($_GET, ['status' => 1, 'q' => 1])));
@@ -52,14 +52,14 @@ if (($_GET['export'] ?? '') === 'csv') {
     header('Content-Type: text/csv; charset=utf-8');
     header('Content-Disposition: attachment; filename="cpsg-gifts-' . date('Y-m-d') . '.csv"');
     $out = fopen('php://output', 'w');
-    $cols = ['reference', 'parent_reference', 'status', 'frequency', 'amount_net', 'amount_total', 'cover_fee', 'fund', 'first_name', 'last_name', 'email', 'phone', 'organisation', 'anonymous', 'updates', 'in_honour', 'honour_name', 'honour_email', 'method', 'channel', 'paid_at', 'created_at'];
+    $cols = ['reference', 'parent_reference', 'status', 'frequency', 'currency', 'amount_net', 'amount_total', 'cover_fee', 'fund', 'first_name', 'last_name', 'email', 'phone', 'organisation', 'anonymous', 'updates', 'in_honour', 'honour_name', 'honour_email', 'method', 'channel', 'paid_at', 'created_at'];
     fputcsv($out, $cols);
     foreach ($rows as $r) fputcsv($out, array_map(function ($c) use ($r) { return $r[$c]; }, $cols));
     exit;
 }
 
 $tot = db()->query("SELECT
-    COALESCE(SUM(CASE WHEN status IN ('paid','received') THEN amount_net END),0) AS raised,
+    COALESCE(SUM(CASE WHEN status IN ('paid','received') AND currency='NGN' THEN amount_net END),0) AS raised,
     COUNT(CASE WHEN status IN ('paid','received') THEN 1 END) AS gifts,
     COUNT(CASE WHEN frequency='monthly' AND parent_reference IS NULL AND status='paid' THEN 1 END) AS circle,
     COUNT(CASE WHEN status='pledged' THEN 1 END) AS pledges
@@ -90,7 +90,7 @@ td.n{font-variant-numeric:tabular-nums;white-space:nowrap}
 <header class="slim-header"><div class="wrap"><div class="left"><img src="../assets/cpsg-logo.png" alt="CPSG" width="170"><strong style="color:var(--navy)">Giving desk</strong></div><a class="back" href="../">View portal →</a></div></header>
 <main class="wrap desk">
   <div class="tiles">
-    <div class="tile"><b><?= naira($tot['raised']) ?></b><span>received (net of fees)</span></div>
+    <div class="tile"><b><?= naira($tot['raised']) ?></b><span>received in naira (net of fees)</span></div>
     <div class="tile"><b><?= (int) $tot['gifts'] ?></b><span>gifts received</span></div>
     <div class="tile"><b><?= (int) $tot['circle'] ?></b><span>Stewards' Circle members</span></div>
     <div class="tile"><b><?= (int) $tot['pledges'] ?></b><span>transfers to confirm</span></div>
@@ -109,7 +109,7 @@ td.n{font-variant-numeric:tabular-nums;white-space:nowrap}
         <td class="n"><?= h(substr($r['paid_at'] ?: $r['created_at'], 0, 16)) ?></td>
         <td class="n"><?= h($r['reference']) ?><?= $r['parent_reference'] ? '<br><small>renewal</small>' : '' ?></td>
         <td><?= h($r['first_name'] . ' ' . $r['last_name']) ?><br><small><?= h($r['email']) ?></small><?= $r['anonymous'] ? '<br><small>anonymous</small>' : '' ?><?= $r['in_honour'] ? '<br><small>in honour of ' . h($r['honour_name']) . '</small>' : '' ?></td>
-        <td class="n"><?= naira($r['amount_total']) ?><?= $r['frequency'] === 'monthly' ? ' /mo' : '' ?><?= $r['cover_fee'] ? '<br><small>net ' . naira($r['amount_net']) . '</small>' : '' ?></td>
+        <td class="n"><?= money($r['amount_total'], $r['currency'] ?? 'NGN') ?><?= $r['frequency'] === 'monthly' ? ' /mo' : '' ?><?= $r['cover_fee'] ? '<br><small>net ' . naira($r['amount_net']) . '</small>' : '' ?></td>
         <td><?= h($funds[$r['fund']] ?? $r['fund']) ?></td>
         <td><?= h($r['method'] === 'transfer' ? 'Bank transfer' : ($r['channel'] ?: 'Paystack')) ?></td>
         <td><span class="pill <?= h($r['status']) ?>"><?= h($r['status']) ?></span></td>

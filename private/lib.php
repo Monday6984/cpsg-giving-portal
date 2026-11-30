@@ -54,7 +54,57 @@ function naira($n)
     return '₦' . number_format((float) $n, 0);
 }
 
-/* ---------- Money ---------- */
+/* ---------- Money and currencies ---------- */
+
+/* Currencies donors can choose. rate = naira per 1 unit; override in config.php ('fx_rates'). */
+function currencies()
+{
+    static $list = null;
+    if ($list) return $list;
+    $list = [
+        'NGN' => ['symbol' => '₦', 'name' => 'Nigerian naira', 'rate' => 1],
+        'USD' => ['symbol' => '$', 'name' => 'US dollar', 'rate' => 1367],
+        'GBP' => ['symbol' => '£', 'name' => 'British pound', 'rate' => 1793],
+        'EUR' => ['symbol' => '€', 'name' => 'Euro', 'rate' => 1497],
+        'CAD' => ['symbol' => 'C$', 'name' => 'Canadian dollar', 'rate' => 980],
+    ];
+    foreach ((array) cfg('fx_rates', []) as $code => $rate) {
+        if (isset($list[$code]) && $rate > 0) $list[$code]['rate'] = (float) $rate;
+    }
+    return $list;
+}
+
+function min_naira()
+{
+    return (int) cfg('min_gift_ngn', 10000);
+}
+
+/* Smallest gift in a currency: the naira minimum converted and rounded up. */
+function min_for($code)
+{
+    $c = currencies()[$code] ?? currencies()['NGN'];
+    return $code === 'NGN' ? min_naira() : (int) ceil(min_naira() / $c['rate']);
+}
+
+function max_for($code)
+{
+    $max = (int) cfg('max_amount', 50000000);
+    return $code === 'NGN' ? $max : (int) floor($max / currencies()[$code]['rate']);
+}
+
+function money($n, $code = 'NGN')
+{
+    $c = currencies()[$code] ?? currencies()['NGN'];
+    return $c['symbol'] . number_format((float) $n, 0);
+}
+
+/* Bank account for a currency, or null if CPSG has none yet. NGN falls back to 'bank'. */
+function account_for($code)
+{
+    $accts = (array) cfg('bank_accounts', []);
+    $a = $accts[$code] ?? ($code === 'NGN' ? cfg('bank') : null);
+    return (!empty($a['account_number'])) ? $a : null;
+}
 
 /* Paystack local fee: 1.5% + N100, N100 waived under N2,500, capped at N2,000.
    Returns what the donor pays so that CPSG receives $net in full. Mirrors grossUp() in giving.js. */
@@ -107,6 +157,8 @@ function db()
         paid_at TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL
     )');
     $pdo->exec('CREATE INDEX IF NOT EXISTS gifts_email ON gifts(email)');
+    $cols = array_column($pdo->query('PRAGMA table_info(gifts)')->fetchAll(), 'name');
+    if (!in_array('currency', $cols, true)) $pdo->exec("ALTER TABLE gifts ADD COLUMN currency TEXT NOT NULL DEFAULT 'NGN'");
     $pdo->exec('CREATE TABLE IF NOT EXISTS plans (amount_kobo INTEGER PRIMARY KEY, plan_code TEXT NOT NULL)');
     $pdo->exec('CREATE TABLE IF NOT EXISTS events (id INTEGER PRIMARY KEY AUTOINCREMENT, event TEXT, reference TEXT, payload TEXT, received_at TEXT)');
     return $pdo;
@@ -263,15 +315,19 @@ function send_gift_emails(array $g)
 {
     $funds = cfg('funds');
     $fund = $funds[$g['fund']] ?? $g['fund'];
-    $amount = naira($g['amount_total']) . ($g['frequency'] === 'monthly' ? ' every month' : '');
+    $code = $g['currency'] ?? 'NGN';
+    $amount = money($g['amount_total'], $code) . ($g['frequency'] === 'monthly' ? ' every month' : '');
+    $acct = account_for($code);
     $name = trim($g['first_name'] . ' ' . $g['last_name']);
 
     // Giving desk notification
     $lines = [
         'New gift received' . ($g['status'] === 'pledged' ? ' (bank transfer pledge: confirm when the money arrives)' : ''),
+        ($g['status'] === 'pledged' && !$acct ? "ACTION NEEDED: this donor is giving in $code and needs transfer instructions. Please email them the account details and reference.\n" : ''),
         '',
         'Reference: ' . $g['reference'],
-        'Amount: ' . $amount . ($g['cover_fee'] ? ' (includes processing fee; net ' . naira($g['amount_net']) . ')' : ''),
+        'Amount: ' . $amount . ($g['cover_fee'] ? ' (includes processing fee; net ' . naira($g['amount_net']) . ')' : '') .
+            ($code !== 'NGN' ? ' (about ' . naira($g['amount_total'] * currencies()[$code]['rate']) . ')' : ''),
         'Directed to: ' . $fund,
         'Donor: ' . $name . ($g['anonymous'] ? ' (wishes to stay anonymous)' : ''),
         'Email: ' . $g['email'],
@@ -284,13 +340,18 @@ function send_gift_emails(array $g)
 
     if ($g['status'] === 'pledged') {
         if (cfg('send_donor_thanks')) {
-            $bank = cfg('bank');
-            $body = "Dear {$g['first_name']},\n\nThank you for your gift to the Centre for Public Sector Governance. We have noted your bank transfer and will email you again once it arrives.\n\n" .
-                "Amount: " . naira($g['amount_total']) . ($g['frequency'] === 'monthly' ? " every month (by standing order)" : '') . "\n" .
-                "Directed to: $fund\n" .
-                "Bank: {$bank['bank_name']}\nAccount name: {$bank['account_name']}\nAccount number: {$bank['account_number']}\n" .
-                "Reference: {$g['reference']}\n\nIf you have not made the transfer yet, please use the reference above so we can match it to you.\n\nWith gratitude,\nCentre for Public Sector Governance\n" . cfg('site_url');
-            send_mail($g['email'], 'Thank you for your gift to CPSG', $body);
+            $head = "Dear {$g['first_name']},\n\nThank you for your gift to the Centre for Public Sector Governance.\n\n" .
+                "Amount: $amount" . ($g['frequency'] === 'monthly' ? ' (by standing order)' : '') . "\nDirected to: $fund\nReference: {$g['reference']}\n\n";
+            if ($acct) {
+                $lines2 = "Bank: {$acct['bank_name']}\nAccount name: {$acct['account_name']}\nAccount number: {$acct['account_number']}\n";
+                foreach (['swift' => 'SWIFT / BIC', 'iban' => 'IBAN', 'sort_code' => 'Sort code'] as $k => $label) {
+                    if (!empty($acct[$k])) $lines2 .= "$label: {$acct[$k]}\n";
+                }
+                $body = $head . "We have noted your bank transfer and will email you again once it arrives. If you have not sent it yet, please use these details and the reference above:\n\n" . $lines2;
+            } else {
+                $body = $head . "Our giving desk will email you the transfer instructions for your $code gift shortly, usually within one working day. Please quote the reference above when you transfer.\n";
+            }
+            send_mail($g['email'], 'Thank you for your gift to CPSG', $body . "\nWith gratitude,\nCentre for Public Sector Governance\n" . cfg('site_url'));
         }
         return;
     }

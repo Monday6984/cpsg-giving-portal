@@ -11,8 +11,9 @@ $funds = cfg('funds');
 
 $frequency = ($in['frequency'] ?? '') === 'monthly' ? 'monthly' : 'once';
 $amount = (int) ($in['amount'] ?? 0);
-if ($amount < cfg('min_amount')) fail('The minimum gift is ' . naira(cfg('min_amount')) . '.');
-if ($amount > cfg('max_amount')) fail('For gifts above ' . naira(cfg('max_amount')) . ', please contact the giving desk.');
+if (($in['currency'] ?? 'NGN') !== 'NGN') fail('Card payments are in naira only. For other currencies, please use bank transfer.');
+if ($amount < min_for('NGN')) fail('The minimum gift is ' . naira(min_for('NGN')) . '.');
+if ($amount > max_for('NGN')) fail('For gifts above ' . naira(max_for('NGN')) . ', please contact the giving desk.');
 $cover = !empty($in['cover_fee']);
 $total = $cover ? gross_up($amount) : $amount;
 $fund = array_key_exists($in['fund'] ?? '', $funds) ? $in['fund'] : 'general';

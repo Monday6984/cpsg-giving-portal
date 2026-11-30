@@ -1,10 +1,18 @@
 <?php
-/* Public settings for the checkout: minimum gift and bank transfer details (if enabled). */
+/* Public settings for the checkout: payment mode, minimums, exchange rates and bank details. */
 require __DIR__ . '/../private/lib.php';
-$bank = cfg('bank');
+$cur = [];
+$accounts = [];
+foreach (currencies() as $code => $c) {
+    $a = account_for($code);
+    $accounts[$code] = $a;
+    $cur[$code] = ['rate' => $c['rate'], 'min' => min_for($code), 'max' => max_for($code), 'has_account' => (bool) $a];
+}
 json_out([
     'ok' => true,
-    'min_amount' => (int) cfg('min_amount'),
     'paystack' => (bool) cfg('paystack_enabled', true),
-    'bank' => !empty($bank['account_number']) ? $bank : null,
+    'min_amount' => min_naira(),
+    'currencies' => $cur,
+    'accounts' => $accounts,
+    'bank' => $accounts['NGN'], // kept for older pages
 ]);

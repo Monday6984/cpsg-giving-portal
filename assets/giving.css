@@ -296,3 +296,22 @@ details.transfer summary{cursor:pointer;padding:14px 0;font-weight:700;color:var
 .transfer-mode details.transfer summary::-webkit-details-marker{display:none}
 .transfer-mode #sent-btn{background:var(--crimson);border-color:var(--crimson);color:#fff}
 .transfer-mode #sent-btn:hover{background:var(--crimson-dark)}
+
+/* Currency + amount input */
+.money-input{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.6fr);gap:10px}
+.money-input select,.money-input input{font-family:var(--font);font-size:17px;font-weight:600;padding:13px 14px;border:1.5px solid var(--line);border-radius:var(--r);background:#fff;color:var(--navy);width:100%;min-width:0}
+.money-input input{font-size:19px;font-weight:700;font-variant-numeric:tabular-nums}
+.money-input input::placeholder{color:#8e99a8;font-weight:600}
+.money-input select:focus,.money-input input:focus{border-color:var(--navy);outline:none;box-shadow:0 0 0 3px rgba(17,44,79,.12)}
+.money-input input[aria-invalid="true"]{border-color:var(--crimson)}
+.gift-card .money-input{grid-template-columns:minmax(0,.75fr) minmax(0,1.6fr)}
+.amount-hint{display:block;font-size:13.5px;color:var(--muted);line-height:1.5}
+.amount-hint.is-warn{color:var(--crimson-dark);font-weight:600}
+.gift-card .field-label{font-size:14px;font-weight:600;color:var(--navy);margin-bottom:-6px}
+.summary .equiv{color:var(--on-dark-muted);font-size:14.5px}
+.intl{background:var(--mist);border-radius:var(--r);padding:14px 16px;font-size:14.5px;color:var(--ink);margin-bottom:14px;display:grid;gap:6px}
+.intl[hidden]{display:none!important}
+.intl b{color:var(--navy)}
+.money-input select{padding:13px 10px}
+.gift-card .money-input,.money-input{grid-template-columns:minmax(108px,.8fr) minmax(0,1.6fr)}
+@media (max-width:560px){.money-input{grid-template-columns:108px minmax(0,1fr)}}

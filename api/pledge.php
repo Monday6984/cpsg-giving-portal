@@ -2,15 +2,16 @@
 /* Records a direct bank transfer the donor says they have made, and tells the giving desk. */
 require __DIR__ . '/../private/lib.php';
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') fail('Method not allowed.', 405);
-$bank = cfg('bank');
-if (empty($bank['account_number'])) fail('Bank transfer is not available.', 404);
 
 $in = read_json();
 $ref = strtoupper(trim($in['reference'] ?? ''));
 if (!preg_match('/^CPSG-\d{6}-\d{4}$/', $ref)) fail('That transfer reference is not valid.');
 
+$currency = array_key_exists($in['currency'] ?? '', currencies()) ? $in['currency'] : 'NGN';
+if ($currency === 'NGN' && !account_for('NGN')) fail('Bank transfer is not available.', 404);
 $amount = (int) ($in['amount'] ?? 0);
-if ($amount < cfg('min_amount') || $amount > cfg('max_amount')) fail('Please check the amount.');
+if ($amount < min_for($currency)) fail('The minimum gift is ' . money(min_for($currency), $currency) . '.');
+if ($amount > max_for($currency)) fail('For gifts above ' . money(max_for($currency), $currency) . ', please contact the giving desk.');
 $first = clean($in['first_name'] ?? '', 80);
 $last = clean($in['last_name'] ?? '', 80);
 $email = filter_var(trim($in['email'] ?? ''), FILTER_VALIDATE_EMAIL);
@@ -30,6 +31,7 @@ $gift = [
     'reference' => $ref,
     'status' => 'pledged',
     'frequency' => ($in['frequency'] ?? '') === 'monthly' ? 'monthly' : 'once',
+    'currency' => $currency,
     'amount_net' => $amount,
     'amount_total' => $amount,
     'cover_fee' => 0,
