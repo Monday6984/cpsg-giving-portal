@@ -179,8 +179,10 @@ img{max-width:100%;height:auto;display:block}
 @media (max-width:980px){.split{grid-template-columns:minmax(0,1fr);gap:32px}}
 
 /* CTA */
-.cta{background:var(--crimson);color:#fff;position:relative;overflow:hidden;text-align:center}
-.cta::before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(118deg,transparent 0 48px,rgba(255,255,255,.06) 48px 54px);pointer-events:none}
+/* Closing call to action: chamber photo (main site's media library) under a crimson overlay. */
+.cta{background:var(--crimson) url("https://publicsecgov.org/wp-content/uploads/2024/09/About-CPSG-1536x864.jpg") center 40%/cover no-repeat;color:#fff;position:relative;overflow:hidden;text-align:center}
+.cta::before{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(181,31,60,.90),rgba(148,24,47,.93));pointer-events:none}
+@media (max-width:900px){.cta{background-image:url("https://publicsecgov.org/wp-content/uploads/2024/09/About-CPSG-768x432.jpg")}}
 .cta .wrap{position:relative;padding-block:68px;display:grid;justify-items:center;gap:14px}
 .cta h2{color:#fff;font-size:clamp(26px,3.2vw,36px);font-weight:800;max-width:24ch}
 .cta p{color:rgba(255,255,255,.88)}
