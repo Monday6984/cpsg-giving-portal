@@ -134,9 +134,10 @@ img{max-width:100%;height:auto;display:block}
 .why p + p{margin-top:14px}
 .why .btn{margin-top:26px}
 .stats{display:grid;gap:14px}
-.stat{display:grid;grid-template-columns:120px minmax(0,1fr);gap:18px;align-items:center;background:var(--mist);border-radius:var(--r);padding:20px 22px}
-.stat b{font-size:38px;font-weight:800;color:var(--crimson);font-variant-numeric:tabular-nums;line-height:1}
+.stat{display:grid;grid-template-columns:128px minmax(0,1fr);gap:18px;align-items:center;background:var(--mist);border-radius:var(--r);padding:20px 22px}
+.stat b{font-size:clamp(24px,2.2vw,30px);font-weight:800;color:var(--crimson);font-variant-numeric:tabular-nums;line-height:1;white-space:nowrap}
 .stat span{color:var(--navy);font-weight:500}
+@media (max-width:560px){.stat{grid-template-columns:100px minmax(0,1fr);gap:16px;padding:18px}}
 @media (max-width:900px){.why{grid-template-columns:minmax(0,1fr);gap:36px}}
 
 /* Impact */
