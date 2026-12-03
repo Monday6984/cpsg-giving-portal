@@ -2,7 +2,7 @@
    The server (private/config.php via api/settings.php) is the source of truth for
    minimums, exchange rates and bank details; the values below are fallbacks. */
 window.GIVING = {
-  defaultCurrency: "NGN",
+  defaultCurrency: "USD",
   defaultFrequency: "monthly",
   minNaira: 10000,          // smallest gift, in naira; other currencies use the naira equivalent
   maxNaira: 50000000,
@@ -130,6 +130,7 @@ document.addEventListener("DOMContentLoaded", function () {
     freqBtns = w.querySelectorAll("[data-freq]");
     hint.dataset.default = hint.textContent;
     window.fillCurrencies(curSel, false);
+    curSel.value = state.currency;
     freqBtns.forEach(function (b) { b.addEventListener("click", function () { state.freq = b.dataset.freq; render(); }); });
     curSel.addEventListener("change", function () { state.currency = curSel.value; render(); });
     window.bindAmount(amtInput, function (v) { state.amount = v; render(); });
